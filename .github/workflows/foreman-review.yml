@@ -1,0 +1,121 @@
+# The automated review Foreman's merge gate waits for: Claude Code reviews
+# each pull request and the job records what it found. Printed by
+# `foreman settings review-workflow` for this `[review]` in .foreman.toml:
+#
+#   verdict = "status", check = "claude-review", status = "review/verdict"
+#
+# Commit it on the branch pull requests merge into, as
+# .github/workflows/foreman-review.yml. It needs one repository secret,
+# CLAUDE_CODE_OAUTH_TOKEN: run
+# `claude setup-token` and save what it prints with
+# `gh secret set CLAUDE_CODE_OAUTH_TOKEN`. A pull request from a fork gets no
+# secrets, so its review does not finish.
+name: Foreman review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+jobs:
+  claude-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # inline comments on the pull request
+      statuses: write # the verdict
+    steps:
+      # Pending first, so a run cut short never leaves an earlier run's
+      # verdict standing on this commit.
+      - name: Mark the review pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONTEXT: "review/verdict"
+        run: |
+          gh api --silent -X POST "repos/$REPO/statuses/$HEAD_SHA" \
+            -f state=pending -f context="$CONTEXT" \
+            -f description="The automated review is running"
+
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          # The review reads files and needs no git credentials, so the
+          # job's token is not left in .git/config for it to read.
+          persist-credentials: false
+
+      # The review may read the pull request and comment on it, and nothing
+      # else: no shell beyond `gh pr`, so nothing in the pull request runs
+      # with this job's token. Its verdict comes back as structured output.
+      - name: Review the pull request
+        id: review
+        continue-on-error: true
+        uses: anthropics/claude-code-action@a5a423f75c251dcbff8a74e99f83b2cb03c72bfa # v1.0.256
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The workflow's own token, so no GitHub App has to be installed.
+          github_token: ${{ github.token }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            HEAD COMMIT: ${{ github.event.pull_request.head.sha }}
+
+            Review this pull request as it stands at its head commit. Read
+            its description and diff with `gh pr view` and `gh pr diff`, and
+            the files around the change where you need them. Follow the
+            repository's CLAUDE.md or AGENTS.md where it has one.
+
+            Report only what should stop it merging: code that will not
+            build or run, behavior that is definitely wrong, a security
+            problem, or a broken rule from those files that you can quote.
+            No style, naming or nits. Post each issue once, as an inline
+            comment on the line it is about, with
+            mcp__github_inline_comment__create_inline_comment. Check the
+            comments already on the pull request (`gh pr view --comments`)
+            and do not post an issue again that is already there.
+
+            Then answer with the verdict on the head commit:
+            "clean" when you reviewed it and nothing is actionable,
+            "findings" when at least one issue is, whether posted now or
+            earlier and still present, with "count" the number of them, and
+            "skipped" when you could not review it, with "reason" saying
+            why. Never answer "clean" for a commit you did not review: a
+            merge gate merges on it without a person.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["clean","findings","skipped"]},"count":{"type":"integer","minimum":0},"reason":{"type":"string"}},"required":["verdict","count","reason"]}'
+
+      # Runs whatever happened above, so the commit always ends with a
+      # verdict, and this job's check finishes only once it is set. Only a
+      # verdict the review gave counts as reviewed; none is an error, never
+      # a pass.
+      - name: Record the review verdict
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONTEXT: "review/verdict"
+          OUTCOME: ${{ steps.review.outcome }}
+          OUTPUT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          verdict="" count=0 reason=""
+          if [ "$OUTCOME" = success ]; then
+            verdict=$(jq -r '.verdict // empty' <<<"$OUTPUT" 2>/dev/null || true)
+            count=$(jq -r '.count // 0 | tostring' <<<"$OUTPUT" 2>/dev/null || echo 0)
+            reason=$(jq -r '.reason // empty' <<<"$OUTPUT" 2>/dev/null | tr -d '\000-\037' | cut -c1-100 || true)
+          fi
+          [[ "$count" =~ ^[0-9]{1,4}$ ]] || count=0
+          case "$verdict" in
+            clean) state=success; description="No actionable findings" ;;
+            findings) state=failure; description="$count actionable findings" ;;
+            skipped) state=error; description="Not reviewed: $reason" ;;
+            *) state=error; description="The review did not finish" ;;
+          esac
+          gh api --silent -X POST "repos/$REPO/statuses/$HEAD_SHA" \
+            -f state="$state" -f context="$CONTEXT" \
+            -f description="${description:0:140}"
+          echo "$CONTEXT on $HEAD_SHA: $state — $description"
+
