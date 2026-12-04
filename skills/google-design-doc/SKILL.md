@@ -1,6 +1,6 @@
 ---
 name: google-design-doc
-description: Write a software design doc in the structure Google engineers use — context and scope, goals and non-goals, overview, detailed design, alternatives considered, cross-cutting concerns, open questions — with the trade-offs as the point of the document. Includes a fill-in template, a 1–3 page mini design doc, and when a design doc is the wrong tool. Use when asked for a design doc, a technical design, a design proposal, an RFC, an architecture write-up, or a plan the reader has to approve before work starts.
+description: Write a software design doc in the structure Google engineers use — context and scope, goals and non-goals, overview, detailed design, alternatives considered, cross-cutting concerns (including the architectural complexity the design adds), open questions — with the trade-offs as the point of the document. Includes a fill-in template, a 1–3 page mini design doc, and when a design doc is the wrong tool. Use when asked for a design doc, a technical design, a design proposal, an RFC, an architecture write-up, or a plan the reader has to approve before work starts.
 ---
 
 # Writing a design doc
@@ -8,7 +8,9 @@ description: Write a software design doc in the structure Google engineers use �
 Source: Malte Ubl, "Design Docs at Google"
 (https://www.industrialempathy.com/posts/design-docs-at-google/, retrieved
 2026-11-10). The section structure below is the one that post describes; the
-wording here is a rewrite for an agent, not a copy. For the prose inside each
+wording here is a rewrite for an agent, not a copy. The architectural
+complexity entry under cross-cutting concerns is this repository's addition,
+not part of that post. For the prose inside each
 section, follow `google-style`.
 
 A design doc records the high-level implementation strategy and the key
@@ -68,6 +70,14 @@ built. Link to detail instead of repeating it.>
 
 ## Cross-cutting concerns
 
+- **Architectural complexity:** <the moving pieces this adds to the system,
+  or "none" with the reason>
+  - **New pieces:** <each new dependency, service, data store, schema or
+    table, queue, scheduled job, config surface or protocol, and why an
+    existing piece can't do its job>
+  - **Removed pieces:** <anything this lets you delete>
+  - **Ongoing cost:** <what someone now has to run, upgrade, migrate and
+    page on>
 - **Security:** <how the design affects it and how that is handled>
 - **Privacy:** <...>
 - **Observability:** <...>
@@ -183,6 +193,43 @@ Write "no change" with a one-line reason when a concern is untouched, so the
 reviewer can see it was considered. When a concern has its own dedicated
 review or document, link to it instead of repeating it.
 
+#### Architectural complexity
+
+Every design doc has this entry, mini design docs included. It answers one
+question: how many moving pieces does this add to the system? A moving piece
+is anything that someone now has to run, upgrade, secure, migrate or debug
+on its own:
+
+- a new library or package dependency, or a new external service or API;
+- a new process, service, worker, queue, cron job or scheduled task;
+- a new database, table, schema, index, cache or storage format;
+- a new protocol, file format, configuration surface or feature flag;
+- a new copy of state that has to be kept in sync with another one.
+
+An intricate algorithm inside one module is not architectural complexity. A
+module that hides hard logic behind a small interface is good design, and it
+adds no moving pieces. Judge the boundaries the design adds, not how hard the
+code inside them is to write.
+
+Write the entry as a list, not a paragraph:
+
+- **Name each new piece.** "Adds Redis" is an entry; "some new
+  infrastructure" is not.
+- **Say why an existing piece can't do the job.** A new table next to an
+  existing one, or a new dependency when the standard library or a package
+  already in use would serve, needs a reason. "The existing Postgres database
+  can't hold this because …" is the sentence the reviewer is looking for.
+- **Count what it removes.** A design that adds one piece and deletes two
+  makes the system simpler, and the entry should say so.
+- **State the ongoing cost.** Who upgrades the dependency, who migrates the
+  schema, what pages when the new worker stops.
+
+When the design adds nothing, write "None: this changes code inside
+<existing component> and adds no dependency, schema or service." A reviewer
+can check that sentence against the diff. When it adds a lot, the reuse
+option belongs under Alternatives considered: the design that builds on
+existing pieces, and why it lost.
+
 ### Open questions
 
 Number them. Each is a decision the reviewer can make, with the option you
@@ -207,7 +254,8 @@ designs that can be decided separately.
 
 For an incremental change or a subtask, write a **mini design doc** of 1–3
 pages: the same sections, each a few lines. Context and goals still come
-first, and alternatives are still required.
+first, and alternatives and the architectural complexity entry are still
+required.
 
 ## When not to write one
 
@@ -240,6 +288,9 @@ because the problem is complex, the solution is, or both.
 - [ ] The overview alone tells a reader what was chosen.
 - [ ] Each detailed-design subsection ends on its trade-off.
 - [ ] At least one real alternative, each with why it lost.
+- [ ] Architectural complexity names every new dependency, schema and
+      service, with why an existing one can't do the job, or says "none"
+      with a reason.
 - [ ] Security, privacy and observability each have an entry.
 - [ ] Each open question carries a recommendation.
 - [ ] Nothing is described as built that is not.

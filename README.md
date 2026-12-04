@@ -134,7 +134,7 @@ grep -A4 -i '^\*\*whitelist' ~/.claude/skills/google-style/references/word-list.
 
 | Skill | Covers |
 | --- | --- |
-| `google-design-doc` | Writing a design doc in the structure Google engineers use: context and scope, goals and non-goals, overview, detailed design, alternatives considered, cross-cutting concerns and open questions. Includes a fill-in template, the 1–3 page mini design doc, and when a design doc is the wrong tool. |
+| `google-design-doc` | Writing a design doc in the structure Google engineers use: context and scope, goals and non-goals, overview, detailed design, alternatives considered, cross-cutting concerns (including the architectural complexity a design adds) and open questions. Includes a fill-in template, the 1–3 page mini design doc, and when a design doc is the wrong tool. |
 
 ## How it was built
 
