@@ -63,8 +63,9 @@ built. Link to detail instead of repeating it.>
 
 ### <Alternative>
 
-- **Advantages:** <what it would have given>
-- **Why it lost:** <the trade-off that ruled it out, against the goals>
+- ➕ <one thing it would have given>
+- ➖ <one trade-off that ruled it out, against the goals>
+- ➖ <another trade-off, on its own line>
 
 ## Cross-cutting concerns
 
@@ -172,6 +173,35 @@ measured against the goals. Brevity about a rejected option is fine; leaving
 out the reason it lost is not. A design doc with no alternatives reads as the
 only option there was, and it invites the review to supply them.
 
+Write each point as its own bullet. Open a benefit with ➕ and a drawback with
+➖, one point per line:
+
+```markdown
+### Keep the strip but hide it while the reader scrolls down
+
+- ➕ The current section's name stays visible at rest.
+- ➖ It keeps two stacked headers at rest, which the goals rule out.
+- ➖ It adds motion to the text being read.
+```
+
+- **One point per line.** A "why it lost" sentence that names two trade-offs
+  becomes two ➖ lines, so a reviewer can agree with one and dispute the
+  other.
+- **Every alternative has a ➖ line that says why it lost against the goals.**
+  An alternative with only ➕ lines reads as the better design.
+- **Use the characters ➕ and ➖, not ASCII `+` and `-`.** Directly after a
+  list bullet, `+` or `-` starts a nested list, so `- + No new button` draws
+  as an empty bullet with a second bullet inside it. ➕ and ➖ are ordinary
+  characters that any Markdown viewer shows as plus and minus signs.
+- **Use the same lines wherever the document weighs good against bad,** not
+  only here: the trade-off a detailed-design subsection ends on, or the
+  benefits and costs of the chosen design.
+
+The ➕ and ➖ markers are this repository's convention, not part of Ubl's post.
+The one-point-per-bullet shape matches the "Good, because" and "Bad, because"
+bullets of MADR, the Markdown Architectural Decision Records template
+(https://github.com/adr/madr).
+
 ### Cross-cutting concerns
 
 Short entries on how the design affects each concern the organization always
@@ -239,7 +269,8 @@ because the problem is complex, the solution is, or both.
       have assumed was a goal.
 - [ ] The overview alone tells a reader what was chosen.
 - [ ] Each detailed-design subsection ends on its trade-off.
-- [ ] At least one real alternative, each with why it lost.
+- [ ] At least one real alternative, each with ➖ lines saying why it lost,
+      one point per line.
 - [ ] Security, privacy and observability each have an entry.
 - [ ] Each open question carries a recommendation.
 - [ ] Nothing is described as built that is not.
