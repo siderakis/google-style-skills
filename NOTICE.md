@@ -49,7 +49,8 @@ Source: Malte Ubl, "Design Docs at Google",
 Retrieved: 2026-11-10
 
 Described in: `skills/google-design-doc`. The section names and the guidance
-on what each section holds follow that post. The text is new writing, not a
+on what each section holds follow that post. The architectural complexity
+entry under cross-cutting concerns is this repository's own addition. The text is new writing, not a
 copy, so this skill is offered under this repository's CC BY 4.0 terms; the
 post itself is not under a Creative Commons license.
 
